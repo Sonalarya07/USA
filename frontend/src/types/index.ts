@@ -27,6 +27,7 @@ export interface Product {
   scraped_at: string | null;
   normalized_group_id: string | null;
   currency: string;
+  website_rating?: WebsiteRating | null;
 }
 
 export interface AIRecommendation {
@@ -81,4 +82,13 @@ export interface SearchSuggestion {
   count: number;
 }
 
-export type SortOption = "relevance" | "price_asc" | "price_desc" | "rating" | "reviews";
+export type SortOption = "relevance" | "price_asc" | "price_desc" | "rating" | "reviews" | "trust_score";
+
+export interface WebsiteRating {
+  domain: string;
+  website_name: string;
+  rating: number;
+  trust_level: string;
+  logo_url: string | null;
+  category: string | null;
+}

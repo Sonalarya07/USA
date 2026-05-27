@@ -55,10 +55,23 @@ class ProductCreate(ProductBase):
     external_id: Optional[str] = None
 
 
+class WebsiteMetadataResponse(BaseModel):
+    domain: str
+    website_name: str
+    rating: float
+    trust_level: str
+    logo_url: Optional[str] = None
+    category: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
 class ProductResponse(ProductBase):
     id: str
     scraped_at: Optional[datetime] = None
     normalized_group_id: Optional[str] = None
+    website_rating: Optional[WebsiteMetadataResponse] = None
 
     class Config:
         from_attributes = True

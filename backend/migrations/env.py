@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.config import settings
 from app.core.database import Base
-from app.models.product import Product, PriceHistory, PriceAlert, SearchQuery
+from app.models.product import Product, PriceHistory, PriceAlert, SearchQuery, WebsiteMetadata
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

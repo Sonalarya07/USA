@@ -21,6 +21,7 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "price_desc", label: "Price: High to Low" },
   { value: "rating", label: "Highest Rated" },
   { value: "reviews", label: "Most Reviews" },
+  { value: "trust_score", label: "Website Trust" },
 ];
 
 const STORES: Store[] = ["amazon", "walmart", "bestbuy"];
@@ -39,6 +40,7 @@ export function ProductGrid({ products, recommendation, total }: ProductGridProp
         case "price_desc": return (b.price || 0) - (a.price || 0);
         case "rating": return (b.rating || 0) - (a.rating || 0);
         case "reviews": return (b.review_count || 0) - (a.review_count || 0);
+        case "trust_score": return (b.website_rating?.rating || 0) - (a.website_rating?.rating || 0);
         default: return 0;
       }
     });

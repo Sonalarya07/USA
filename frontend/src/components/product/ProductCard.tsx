@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Star, ExternalLink, Heart, Truck, ShieldCheck, Tag, Zap } from "lucide-react";
+import { Star, ExternalLink, Heart, Truck, ShieldCheck, Tag, Zap, Shield } from "lucide-react";
 import { motion } from "framer-motion";
-import { cn, formatPrice, formatRating, formatReviewCount, getStoreName, getStoreColor } from "@/lib/utils";
+import { cn, formatPrice, formatRating, formatReviewCount, getStoreName, getStoreColor, getTrustLevelColor, getTrustLevelLabel } from "@/lib/utils";
 import type { Product } from "@/types";
 import { useSearchStore } from "@/store/searchStore";
 import toast from "react-hot-toast";
@@ -71,11 +71,27 @@ export function ProductCard({ product, rank, isBestPick, isCheapest, isBestValue
           {/* Info */}
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
-              <div
-                className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                style={{ backgroundColor: `${storeColor}20`, color: storeColor }}
-              >
-                {getStoreName(product.store, product.url)}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <div
+                  className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: `${storeColor}20`, color: storeColor }}
+                >
+                  {getStoreName(product.store, product.url)}
+                </div>
+                {product.website_rating && (
+                  <div
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-medium"
+                    style={{
+                      backgroundColor: `${getTrustLevelColor(product.website_rating.trust_level)}15`,
+                      color: getTrustLevelColor(product.website_rating.trust_level),
+                    }}
+                    title={`${product.website_rating.website_name} — ${product.website_rating.rating.toFixed(1)} ⭐`}
+                  >
+                    <Shield className="h-3 w-3" />
+                    <span>{getTrustLevelLabel(product.website_rating.trust_level)}</span>
+                    <span className="opacity-70">{product.website_rating.rating.toFixed(1)}</span>
+                  </div>
+                )}
               </div>
               <button
                 onClick={handleSave}

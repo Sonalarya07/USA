@@ -7,6 +7,7 @@ import structlog
 from ...models.schemas import SearchRequest, SearchResponse, ProductResponse
 from ...scrapers.manager import get_scraper_manager
 from ...ai.recommendation import stream_recommendation
+from ...services.website_metadata import get_website_metadata, extract_domain
 
 log = structlog.get_logger()
 router = APIRouter(prefix="/search", tags=["search"])
@@ -64,6 +65,11 @@ async def search_products(req: SearchRequest):
         ProductResponse(**p.model_dump(), id=str(uuid.uuid4()), scraped_at=None)
         for p in raw_products
     ]
+
+    # Enrich with website trust ratings (instant — from in-memory cache)
+    for pr in product_responses:
+        meta = await get_website_metadata(pr.url)
+        pr.website_rating = meta
 
     search_id = str(uuid.uuid4())
 

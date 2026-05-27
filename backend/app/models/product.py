@@ -96,3 +96,18 @@ class SearchQuery(Base):
     result_count = Column(Integer, default=0)
     session_id = Column(String(255), index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class WebsiteMetadata(Base):
+    __tablename__ = "website_metadata"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    domain = Column(String(255), unique=True, nullable=False, index=True)
+    website_name = Column(String(255), nullable=False)
+    rating = Column(Float, nullable=False, default=2.5)
+    trust_level = Column(String(50), nullable=False, default="Unknown")
+    logo_url = Column(Text)
+    category = Column(String(100))
+    total_reviews = Column(Integer, default=0)
+    is_active = Column(Boolean, default=True)
+    last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

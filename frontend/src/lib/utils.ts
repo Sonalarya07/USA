@@ -95,3 +95,29 @@ export function getStoreName(store: Store, url: string): string {
 export function truncate(str: string, n: number): string {
   return str.length > n ? str.slice(0, n) + "…" : str;
 }
+
+export function getTrustLevelColor(level: string): string {
+  switch (level) {
+    case "High": return "#22c55e";
+    case "Medium": return "#eab308";
+    case "Low": return "#ef4444";
+    default: return "#6b7280";
+  }
+}
+
+export function getTrustLevelLabel(level: string): string {
+  switch (level) {
+    case "High": return "Trusted";
+    case "Medium": return "Caution";
+    case "Low": return "Unreliable";
+    default: return "Unknown";
+  }
+}
+
+export function getDomainFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
