@@ -18,7 +18,7 @@ try:
 except ImportError:
     async def ensure_index(): pass
     async def close_es(): pass
-from .api.routes import search, products, ai, website_ratings
+from .api.routes import search, products, ai, website_ratings, product_intelligence
 
 log = structlog.get_logger()
 
@@ -78,6 +78,7 @@ app.include_router(search.router, prefix="/api/v1")
 app.include_router(products.router, prefix="/api/v1")
 app.include_router(ai.router, prefix="/api/v1")
 app.include_router(website_ratings.router, prefix="/api/v1")
+app.include_router(product_intelligence.router, prefix="/api/v1")
 
 
 @app.get("/health")

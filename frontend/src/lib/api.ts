@@ -61,4 +61,77 @@ export const streamSearchInsights = (query: string, onToken: (token: string) => 
   return () => es.close();
 };
 
+// ---- Product Intelligence API ----
+
+export interface IntelligenceAnalysisResponse {
+  query: string;
+  grouped_results: {
+    query: string;
+    exact_matches: ProductGroup[];
+    different_variants: ProductGroup[];
+    similar_products: ProductGroup[];
+    ungrouped: Product[];
+  };
+  smart_comparison: SmartComparison | null;
+  mismatch_warnings: MismatchWarning[];
+  recommendations: { product: Product; similarity_score: number; match_reason: string }[];
+  total_products_analyzed: number;
+}
+
+import type {
+  ProductGroup, SmartComparison, MismatchWarning, ProductSpecifications,
+  MatchResult
+} from "@/types";
+
+export const extractProductSpecs = async (title: string, description?: string, category?: string): Promise<ProductSpecifications> => {
+  const { data } = await api.post<ProductSpecifications>("/product-intelligence/extract", {
+    title, description, category,
+  });
+  return data;
+};
+
+export const normalizeProduct = async (title: string, brand?: string, model?: string, category?: string) => {
+  const { data } = await api.post("/product-intelligence/normalize", {
+    title, brand, model, category,
+  });
+  return data;
+};
+
+export const matchProducts = async (
+  titleA: string, specsA: ProductSpecifications,
+  titleB: string, specsB: ProductSpecifications
+): Promise<MatchResult> => {
+  const { data } = await api.post<MatchResult>("/product-intelligence/match", {
+    title_a: titleA, specs_a: specsA,
+    title_b: titleB, specs_b: specsB,
+  });
+  return data;
+};
+
+export const analyzeProducts = async (query: string, products: Product[]): Promise<IntelligenceAnalysisResponse> => {
+  const { data } = await api.post<IntelligenceAnalysisResponse>("/product-intelligence/analyze", {
+    query,
+    products,
+  });
+  return data;
+};
+
+export const getSimilarProducts = async (
+  productTitle: string,
+  specifications: ProductSpecifications,
+  allProducts: Product[]
+) => {
+  const { data } = await api.post("/product-intelligence/similar", {
+    product_title: productTitle,
+    specifications,
+    all_products: allProducts,
+  });
+  return data.recommendations as { product: Product; similarity_score: number; match_reason: string }[];
+};
+
+export const compareProducts = async (products: Product[]): Promise<SmartComparison> => {
+  const { data } = await api.post<SmartComparison>("/product-intelligence/compare", products);
+  return data;
+};
+
 export default api;

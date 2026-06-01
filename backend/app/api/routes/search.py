@@ -8,6 +8,7 @@ from ...models.schemas import SearchRequest, SearchResponse, ProductResponse
 from ...scrapers.manager import get_scraper_manager
 from ...ai.recommendation import stream_recommendation
 from ...services.website_metadata import get_website_metadata, extract_domain
+from ...product_intelligence.engine import product_intelligence_engine as pi_engine
 
 log = structlog.get_logger()
 router = APIRouter(prefix="/search", tags=["search"])
@@ -73,12 +74,21 @@ async def search_products(req: SearchRequest):
 
     search_id = str(uuid.uuid4())
 
+    # Run product intelligence analysis
+    product_dicts = [pr.model_dump() for pr in product_responses]
+    intelligence = None
+    try:
+        intelligence = await pi_engine.analyze(req.query, product_dicts)
+    except Exception as e:
+        log.warning("product_intelligence_failed", error=str(e))
+
     response = SearchResponse(
         query=req.query,
         total=len(product_responses),
         products=product_responses,
         ai_recommendation=None,
         search_id=search_id,
+        intelligence_analysis=intelligence.model_dump() if intelligence else None,
     )
 
     await _try_cache_set(cache_key, response.model_dump_json())

@@ -92,6 +92,7 @@ class SearchResponse(BaseModel):
     products: List[ProductResponse]
     ai_recommendation: Optional["AIRecommendation"] = None
     search_id: Optional[str] = None
+    intelligence_analysis: Optional[Dict[str, Any]] = None
 
 
 class AIRecommendation(BaseModel):

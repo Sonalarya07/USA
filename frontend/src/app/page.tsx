@@ -9,8 +9,13 @@ import { AIInsightsPanel } from "@/components/ai/AIInsightsPanel";
 import { SearchResultsSkeleton } from "@/components/ui/LoadingSkeleton";
 import { useSearchStore } from "@/store/searchStore";
 import { searchProducts } from "@/lib/api";
-import type { SearchResponse } from "@/types";
+import type { SearchResponseWithIntelligence } from "@/types";
 import toast from "react-hot-toast";
+
+// Product Intelligence Components
+import { ProductGroupSection } from "@/components/product/ProductGroupSection";
+import { MismatchWarning } from "@/components/product/MismatchWarning";
+import { SimilarProductRecommendations } from "@/components/product/SimilarProductRecommendations";
 
 const FEATURE_PILLS = [
   { icon: Globe, label: "Amazon · Flipkart · Croma · Reliance Digital" },
@@ -20,7 +25,7 @@ const FEATURE_PILLS = [
 
 export default function HomePage() {
   const { addToHistory } = useSearchStore();
-  const [results, setResults] = useState<SearchResponse | null>(null);
+  const [results, setResults] = useState<SearchResponseWithIntelligence | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [currentQuery, setCurrentQuery] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
@@ -32,7 +37,7 @@ export default function HomePage() {
     addToHistory(query);
 
     try {
-      const data = await searchProducts({ query, limit: 18 });
+      const data = await searchProducts({ query, limit: 18 }) as SearchResponseWithIntelligence;
       setResults(data);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Search failed. Please try again.";
@@ -169,6 +174,17 @@ export default function HomePage() {
                   />
                 )}
 
+                {/* Mismatch Warnings */}
+                {results.intelligence_analysis?.mismatch_warnings &&
+                  results.intelligence_analysis.mismatch_warnings.length > 0 && (
+                  <MismatchWarning warnings={results.intelligence_analysis.mismatch_warnings} />
+                )}
+
+                {/* Product Intelligence: Grouped Results */}
+                {results.intelligence_analysis?.grouped_results && (
+                  <ProductGroupSection analysis={results.intelligence_analysis} />
+                )}
+
                 {/* Results header */}
                 <div>
                   <h2 className="text-lg font-semibold text-foreground">
@@ -185,6 +201,14 @@ export default function HomePage() {
                   recommendation={results.ai_recommendation}
                   total={results.total}
                 />
+
+                {/* Similar Product Recommendations */}
+                {results.intelligence_analysis?.recommendations &&
+                  results.intelligence_analysis.recommendations.length > 0 && (
+                  <SimilarProductRecommendations
+                    recommendations={results.intelligence_analysis.recommendations}
+                  />
+                )}
               </motion.div>
             )}
 

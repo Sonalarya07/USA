@@ -9,24 +9,28 @@ Search across Amazon, Walmart, Best Buy (and more) simultaneously. Get AI recomm
 ## Architecture Overview
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                         CLIENT (Next.js)                        │
-│  Search → AI Stream → Product Grid → Compare → Saved → Alerts  │
-└─────────────────────────┬───────────────────────────────────────┘
-                          │ REST + SSE
-┌─────────────────────────▼───────────────────────────────────────┐
-│                     API GATEWAY (FastAPI)                       │
-│  /search  /products  /ai  /alerts                               │
-├─────────────┬───────────────────┬───────────────────────────────┤
-│  Scraper    │   AI Layer        │   Data Layer                  │
-│  Manager   │  • OpenAI GPT-4o  │  • PostgreSQL (products)      │
-│  • Amazon  │  • Embeddings     │  • Redis (cache/queue)        │
-│  • Walmart │  • Rec Engine     │  • Elasticsearch (search)     │
-│  • BestBuy │  • Review AI      │                               │
-├─────────────┴───────────────────┴───────────────────────────────┤
-│                   Celery Workers (Background)                   │
-│           Price Alert Checker · Search Refresh Jobs             │
-└─────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────┐
+│                          CLIENT (Next.js)                             │
+│   Search → AI Stream → Product Grid → Compare → Saved → Alerts      │
+│                                 ┌───────────┐                        │
+│                                 │ Trust Badge│ ← website_rating       │
+│                                 │ 🟢 4.8     │                        │
+│                                 └───────────┘                        │
+└─────────────────────────────┬─────────────────────────────────────────┘
+                              │ REST + SSE
+┌─────────────────────────────▼─────────────────────────────────────────┐
+│                       API GATEWAY (FastAPI)                           │
+│  /search  /products  /ai  /alerts  /website-ratings                  │
+├─────────────┬───────────────────┬─────────────────────────────────────┤
+│  Scraper    │   AI Layer        │   Data Layer                        │
+│  Manager   │  • OpenAI GPT-4o  │  • PostgreSQL (products)            │
+│  • Amazon  │  • Embeddings     │  • Redis (cache/queue)              │
+│  • Walmart │  • Rec Engine     │  • Elasticsearch (search)           │
+│  • BestBuy │  • Review AI      │  • Website Metadata (seed + cache)  │
+├─────────────┴───────────────────┴─────────────────────────────────────┤
+│                     Celery Workers (Background)                       │
+│             Price Alert Checker · Search Refresh Jobs                 │
+└───────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Tech Stack
@@ -38,7 +42,7 @@ Search across Amazon, Walmart, Best Buy (and more) simultaneously. Get AI recomm
 | AI | OpenAI GPT-4o, text-embedding-3-small, LangChain |
 | Scraping | Playwright (headless Chromium), async, stealth UA rotation |
 | Database | PostgreSQL 16 |
-| Cache | Redis 7 |
+| Cache / Ratings | Redis 7 + In-memory metadata cache |
 | Search | Elasticsearch 8 |
 | Queue | Celery + Redis |
 | Deploy | Docker Compose, Vercel (frontend), AWS/GCP (backend) |
@@ -158,6 +162,37 @@ POST /api/v1/ai/recommend
 }
 ```
 
+### Website Trust Ratings
+Every search result now includes a `website_rating` field with trust metadata:
+
+```json
+{
+  "product": "iPhone 15 128GB",
+  "store": "flipkart",
+  "website_rating": {
+    "domain": "flipkart.com",
+    "website_name": "Flipkart",
+    "rating": 4.4,
+    "trust_level": "High",
+    "logo_url": "/logos/flipkart.png",
+    "category": "marketplace"
+  },
+  "price": 78999
+}
+```
+
+Browse all rated websites:
+```
+GET /api/v1/website-ratings
+GET /api/v1/website-ratings?category=electronics
+GET /api/v1/website-ratings?min_rating=4.0
+```
+
+Lookup a specific URL:
+```
+GET /api/v1/website-ratings/lookup?url=https://www.amazon.in/dp/B0ABC123
+```
+
 ---
 
 ## Project Structure
@@ -186,6 +221,11 @@ USA/
 │   │   │   ├── product_matcher.py     # Semantic product grouping
 │   │   │   ├── recommendation.py      # GPT-4o recommendation engine
 │   │   │   └── review_analyzer.py     # Review summarization + fake detection
+│   │   ├── services/
+│   │   │   └── website_metadata.py    # Trust rating lookup service
+│   │   ├── seed_data/
+│   │   │   ├── websites.py            # 80+ ecommerce sites with ratings
+│   │   │   └── seed.py                # DB seeding script
 │   │   ├── tasks/
 │   │   │   ├── celery_app.py          # Celery config + beat schedule
 │   │   │   ├── search_tasks.py        # Background search jobs
@@ -193,7 +233,8 @@ USA/
 │   │   └── api/routes/
 │   │       ├── search.py              # /search endpoints + SSE stream
 │   │       ├── products.py            # /products CRUD
-│   │       └── ai.py                  # /ai endpoints
+│   │       ├── ai.py                  # /ai endpoints
+│   │       └── website_ratings.py     # /website-ratings endpoints
 │   ├── migrations/                    # Alembic migrations
 │   ├── tests/
 │   ├── alembic.ini
@@ -252,6 +293,20 @@ price_alerts (id, product_id FK, user_email, target_price, is_active, triggered_
 
 -- Search analytics
 search_queries (id, query, session_id, result_count, created_at)
+
+-- Website trust ratings
+website_metadata (
+  id UUID PK,
+  domain VARCHAR UNIQUE,              -- e.g. "amazon.in"
+  website_name VARCHAR,               -- e.g. "Amazon India"
+  rating FLOAT,                       -- 0.0 – 5.0
+  trust_level VARCHAR,                -- "High" | "Medium" | "Low" | "Unknown"
+  logo_url TEXT,
+  category VARCHAR,                   -- "marketplace" | "electronics" | "fashion" | ...
+  total_reviews INT,
+  is_active BOOL,
+  last_updated TIMESTAMPTZ
+)
 ```
 
 ---
@@ -275,6 +330,73 @@ GPT-4o summarizes review sentiment, extracts pros/cons, and flags suspicious pat
 
 ---
 
+## Website Trust Rating System
+
+Every search result includes a trust score for the source website, so users know how reliable a store is before clicking.
+
+### How it works
+
+```
+User searches "iPhone 15"
+       │
+       ▼
+Scraper returns products with URLs
+       │
+       ▼
+Extract domain from each URL  (amazon.in → "amazon.in")
+       │
+       ▼
+Lookup in local cache ──▶ Found? ──▶ Return rating + trust level
+       │                                    (4.8, "High")
+       ▼
+    Not found?
+       │
+       ▼
+Return default (2.5, "Unknown")
+```
+
+### Performance
+
+- **In-memory cache**: 80+ websites loaded at app start (sub-ms lookup)
+- **Redis**: TTL 1 hour for DB-loaded entries
+- **No live scraping**: Zero external calls at request time
+- **Unknown domains**: Instant default response — no blocking
+
+### Trust Level Mapping
+
+| Rating Range | Trust Level | Badge Color |
+|-------------|-------------|-------------|
+| 4.0 – 5.0   | High        | 🟢 Green    |
+| 3.0 – 3.9   | Medium      | 🟡 Yellow   |
+| 1.0 – 2.9   | Low         | 🔴 Red      |
+| Unknown     | Unknown     | ⚫ Gray     |
+
+### Seed Data
+
+Pre-loaded with **83 ecommerce websites** covering:
+- **Indian marketplaces**: Amazon.in, Flipkart, Myntra, Ajio, Meesho, Snapdeal, Tata CLiQ, JioMart
+- **Indian retailers**: Croma, Reliance Digital, Vijay Sales, Nykaa, Lenskart, FirstCry
+- **Global retailers**: Amazon.com, Walmart, Best Buy, Target, eBay, Costco, Newegg
+- **Direct brands**: Apple, Samsung, OnePlus, Dell, Nike, Adidas
+
+### DB Seeding
+
+```bash
+# Populate website_metadata table from seed data
+docker-compose exec backend python -m app.seed_data.seed
+```
+
+### Future Scalability
+
+The architecture supports (without refactoring):
+- **Auto rating updates**: Celery task to periodically re-evaluate ratings
+- **AI trust scoring**: GPT-4o analysis of return policies, customer support quality
+- **User reviews**: Users rate websites, aggregated into scores
+- **Scam detection**: Flag suspicious patterns across product listings
+- **Regional trust scores**: Different scores for `.in` vs `.com` domains
+
+---
+
 ## Adding New Stores
 
 1. Create `backend/app/scrapers/{store}.py` extending `BaseScraper`
@@ -294,6 +416,7 @@ GPT-4o summarizes review sentiment, extracts pros/cons, and flags suspicious pat
 - [x] Saved products / wishlist
 - [x] Review analysis
 - [x] Search history + suggestions
+- [x] Website trust rating system (80+ stores rated)
 
 ### Phase 2
 - [ ] Target, eBay, Costco, Newegg scrapers
